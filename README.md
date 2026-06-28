@@ -118,11 +118,11 @@ Le dashboard utilise un design **"Été"** — palette soleil / océan / corail 
 --ocean: #0891b2    /* Bleu océan    */
 --coral: #f97316    /* Corail        */
 --lime: #65a30d     /* Citron vert   */
+```
 
 ## Aperçu
 
 <img src="assets/screenshot.png" width="700" alt="Vocal Dashboard" />
-
 
 ## Ajouter des données réelles
 
