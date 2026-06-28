@@ -120,7 +120,9 @@ Le dashboard utilise un design **"Été"** — palette soleil / océan / corail 
 --lime: #65a30d     /* Citron vert   */
 
 
-<img width="1730" height="911" alt="image" src="https://github.com/user-attachments/assets/630bb6c3-3634-4bdd-ac51-e19ee20afd96" />
+## Aperçu
+
+![Dashboard vocal](assets/screenshot.png)
 
 
 ## Ajouter des données réelles
