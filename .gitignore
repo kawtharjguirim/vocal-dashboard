@@ -1,0 +1,19 @@
+# Environnement
+.env
+*.env
+
+# Token Google (contient ton accès privé)
+backend/google_token.json
+
+# Python
+backend/venv/
+backend/__pycache__/
+backend/*.pyc
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Divers
+.DS_Store
+Thumbs.db

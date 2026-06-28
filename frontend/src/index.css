@@ -1,0 +1,88 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ─── Thème "Été" — soleil, océan, corail, citron ─── */
+:root {
+  --bg: #fff8f0;
+  --bg2: #fffcf8;
+  --bg3: #fff3e0;
+  --sun: #f59e0b;
+  --sun2: #fbbf24;
+  --sun-bg: #fffbeb;
+  --sun-bdr: rgba(245,158,11,0.25);
+  --ocean: #0891b2;
+  --ocean2: #06b6d4;
+  --ocean-bg: #ecfeff;
+  --ocean-bdr: rgba(8,145,178,0.2);
+  --coral: #f97316;
+  --coral2: #fb923c;
+  --coral-bg: #fff7ed;
+  --coral-bdr: rgba(249,115,22,0.22);
+  --lime: #65a30d;
+  --lime-bg: #f7fee7;
+  --lime-bdr: rgba(101,163,13,0.2);
+  --text: #431407;
+  --text2: #7c3a14;
+  --text3: #a8601a;
+  --border: rgba(245,158,11,0.15);
+  --border2: rgba(245,158,11,0.28);
+  /* alias pour compatibilité avec le code existant */
+  --accent: var(--ocean);
+  --accent2: var(--ocean2);
+  --accent-bg: var(--ocean-bg);
+  --accent-border: var(--ocean-bdr);
+  --green: var(--lime);
+  --green-bg: var(--lime-bg);
+  --amber: var(--sun);
+  --amber-bg: var(--sun-bg);
+  --terracotta: var(--coral);
+  --terracotta-bg: var(--coral-bg);
+  --red: #dc2626;
+  --red-bg: rgba(220,38,38,0.08);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --font: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --shadow-card: none;
+}
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+@keyframes pulse-sun {
+  0% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes wave-bar {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
