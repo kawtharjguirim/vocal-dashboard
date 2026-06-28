@@ -7,17 +7,21 @@ export async function fetchDashboard() {
 }
 
 export async function streamVoiceCommand(command, onChunk, onDone) {
-  const res = await fetch(`${BASE}/voice-command`, {
+  const res = await fetch(`${BASE}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ command }),
+    body: JSON.stringify({ message: command }),
   })
   if (!res.ok) throw new Error('Erreur commande vocale')
   await readSSE(res, onChunk, onDone)
 }
 
 export async function streamSummary(onChunk, onDone) {
-  const res = await fetch(`${BASE}/summarize`)
+  const res = await fetch(`${BASE}/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: "Fais-moi un résumé de ma journée : météo, agenda, stats." }),
+  })
   if (!res.ok) throw new Error('Erreur résumé')
   await readSSE(res, onChunk, onDone)
 }

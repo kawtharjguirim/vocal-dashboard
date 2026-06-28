@@ -1,9 +1,10 @@
 import os, json, time, httpx
 from datetime import datetime, timezone
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import RedirectResponse, JSONResponse
+from fastapi import FastAPI, HTTPException, UploadFile, File, Request
+from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -17,14 +18,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ─── Config OAuth Google ───────────────────────────────────────────────────────
+# ─── Config ───────────────────────────────────────────────────────────────────
 GOOGLE_CLIENT_ID     = os.getenv("GOOGLE_CLIENT_ID", "413847921350-1hs05ct38e0n8o68gf1ufvlc1qumnofc.apps.googleusercontent.com")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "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")
 GOOGLE_REDIRECT_URI  = os.getenv("GOOGLE_REDIRECT_URI", "http://localhost:8000/api/auth/google/callback")
 TOKEN_FILE           = Path("google_token.json")
 SCOPES               = "https://www.googleapis.com/auth/calendar.readonly"
+GROQ_API_KEY         = os.getenv("GROQ_API_KEY", "")
+ANTHROPIC_API_KEY    = os.getenv("ANTHROPIC_API_KEY", "")
 
-# ─── Gestion du token ─────────────────────────────────────────────────────────
+# ─── Gestion du token Google ──────────────────────────────────────────────────
 def load_token() -> dict | None:
     if TOKEN_FILE.exists():
         return json.loads(TOKEN_FILE.read_text())
@@ -93,7 +96,7 @@ async def google_status():
     token = await get_valid_token()
     return {"connected": token is not None}
 
-# ─── Lecture Google Calendar ───────────────────────────────────────────────────
+# ─── Google Calendar ──────────────────────────────────────────────────────────
 async def fetch_calendar_events() -> list:
     token = await get_valid_token()
     if not token:
@@ -124,7 +127,6 @@ async def fetch_calendar_events() -> list:
             dt = datetime.fromisoformat(dt_str.replace("Z", "+00:00"))
             local = dt.astimezone()
             t_str = local.strftime("%H:%M")
-            # Durée approximative si pas d'end
             end_str = ev.get("end", {}).get("dateTime") or ev.get("end", {}).get("date")
             dur = 60
             if end_str:
@@ -132,11 +134,7 @@ async def fetch_calendar_events() -> list:
                 dur = max(15, int((end_dt - local).total_seconds() / 60))
         except Exception:
             continue
-        events.append({
-            "time": t_str,
-            "title": ev.get("summary", "Sans titre"),
-            "duration": dur,
-        })
+        events.append({"time": t_str, "title": ev.get("summary", "Sans titre"), "duration": dur})
     return events if events else get_mock_agenda()
 
 # ─── Météo ────────────────────────────────────────────────────────────────────
@@ -171,7 +169,7 @@ def get_mock_agenda():
         {"time": "17:00", "title": "Retrospective sprint", "duration": 45},
     ]
 
-# ─── Route principale dashboard ───────────────────────────────────────────────
+# ─── Dashboard ────────────────────────────────────────────────────────────────
 @app.get("/api/dashboard-data")
 async def dashboard_data():
     weather = await fetch_weather()
@@ -182,12 +180,92 @@ async def dashboard_data():
     }
     return {"weather": weather, "agenda": agenda, "stats": stats}
 
-# ─── Transcription (Groq Whisper) ─────────────────────────────────────────────
+# ─── Transcription Groq Whisper ───────────────────────────────────────────────
 @app.post("/api/transcribe")
-async def transcribe():
-    return {"text": ""}
+async def transcribe(file: UploadFile = File(...)):
+    if not GROQ_API_KEY:
+        raise HTTPException(500, "GROQ_API_KEY manquante dans .env")
+    audio_bytes = await file.read()
+    async with httpx.AsyncClient(timeout=30) as c:
+        r = await c.post(
+            "https://api.groq.com/openai/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
+            files={"file": (file.filename or "audio.webm", audio_bytes, file.content_type or "audio/webm")},
+            data={"model": "whisper-large-v3", "language": "fr"},
+        )
+    if r.status_code != 200:
+        raise HTTPException(500, f"Erreur Groq : {r.text}")
+    return {"text": r.json().get("text", "")}
 
-# ─── Chat ─────────────────────────────────────────────────────────────────────
+# ─── Chat avec streaming ──────────────────────────────────────────────────────
+class ChatRequest(BaseModel):
+    message: str
+
 @app.post("/api/chat")
-async def chat():
-    return {"response": ""}
+async def chat(req: ChatRequest):
+    if not GROQ_API_KEY:
+        raise HTTPException(500, "GROQ_API_KEY manquante dans .env")
+
+    # Récupérer le contexte du dashboard
+    weather = await fetch_weather()
+    agenda = await fetch_calendar_events()
+    now = datetime.now().strftime("%A %d %B %Y, %H:%M")
+
+    agenda_text = "\n".join(
+        f"- {ev['time']} : {ev['title']} ({ev['duration']} min)" for ev in agenda
+    ) or "Aucun événement aujourd'hui."
+
+    system_prompt = f"""Tu es un assistant personnel vocal en français. Réponds de façon concise et naturelle.
+
+Voici les données actuelles du dashboard de l'utilisateur :
+
+📅 Date et heure : {now}
+🌤️ Météo ({weather['city']}) : {weather['temp']}°C, ressenti {weather['feels_like']}°C, {weather['description']}, humidité {weather['humidity']}%, vent {weather['wind']} km/h
+
+📋 Agenda du jour :
+{agenda_text}
+
+📊 Stats du jour :
+- Tâches : 5/9 complétées (56%)
+- Focus : 3.5h
+- Commits GitHub : 4
+- Emails non lus : 12
+
+Utilise ces informations pour répondre aux questions de l'utilisateur sur sa journée."""
+
+    async def generate():
+        async with httpx.AsyncClient(timeout=60) as c:
+            async with c.stream(
+                "POST",
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {GROQ_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "llama-3.1-8b-instant",
+                    "max_tokens": 1024,
+                    "stream": True,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": req.message},
+                    ],
+                },
+            ) as resp:
+                async for line in resp.aiter_lines():
+                    if not line.startswith("data: "):
+                        continue
+                    data = line[6:].strip()
+                    if data == "[DONE]":
+                        yield "data: [DONE]\n\n"
+                        return
+                    try:
+                        event = json.loads(data)
+                        text = event["choices"][0]["delta"].get("content", "")
+                        if text:
+                            yield f"data: {json.dumps({'text': text})}\n\n"
+                    except Exception:
+                        pass
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(generate(), media_type="text/event-stream")
