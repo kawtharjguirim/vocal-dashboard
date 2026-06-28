@@ -122,7 +122,7 @@ Le dashboard utilise un design **"Été"** — palette soleil / océan / corail 
 
 ## Aperçu
 
-![Dashboard vocal](assets/screenshot.png)
+<img src="assets/screenshot.png" width="700" alt="Vocal Dashboard" />
 
 
 ## Ajouter des données réelles
